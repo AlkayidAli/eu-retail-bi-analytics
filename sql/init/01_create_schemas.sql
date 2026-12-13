@@ -1,0 +1,2 @@
+CREATE SCHEMA IF NOT EXISTS raw_staging;
+CREATE SCHEMA IF NOT EXISTS analytics_dw;
