@@ -23,7 +23,7 @@ FROM raw_staging.transactions
 GROUP BY 1, 2, 3, 4, 5
 HAVING COUNT(*) >= 20
 ORDER BY qty DESC
-LIMIT 25;
+LIMIT 40;
 
 -- How many lines are "bulk" at each threshold?
 WITH g AS (
@@ -51,7 +51,7 @@ SELECT
 FROM raw_staging.transactions
 WHERE price < 0.001;
 
-SELECT a.product_type_name, a.product_group_name, COUNT(*) AS rows, MIN(t.price) AS min_price
+SELECT a.product_type_name, a.product_group_name, COUNT(*) AS rows, MIN(t.price) AS min_price, ROUND((AVG(price * 590))::numeric, 2) AS price_x590
 FROM raw_staging.transactions t
 JOIN raw_staging.articles a USING (article_id)
 WHERE t.price < 0.001

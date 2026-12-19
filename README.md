@@ -19,13 +19,13 @@ I loaded 14.9M transactions, 1.37M customers and 105k articles. Every transactio
 The data has no quantity column. Buying two of the same item on the same day just creates two identical rows. Grouping them turns 14.9M rows into 13.6M purchase lines.
 
 **Some customers look like bulk buyers.**
-266 purchase lines contain 20 or more units of a single item, and the biggest is 120 units in one order. Almost all of them are online, and some customers repeat the pattern (one bought 45 and then 117 units of the same article in the same week). This is under 0.1% of lines, so it barely changes revenue. But it can distort per-customer metrics, so I'll flag these customers rather than delete them.
+266 purchase lines contain 20 or more units of a single item, and the biggest is 120 units in one order. They come from 224 customers, almost all online. Most did it once, but a small group repeats the pattern (one bought 45 and then 117 units of the same article in the same week), which looks like reselling. This is under 0.1% of lines, so it barely changes revenue. But it can distort per-customer metrics, so I'll flag these customers rather than delete them.
 
 **Channel 2 is online, confirmed.**
 On Christmas Day, 13,591 items were sold in channel 2 and only 46 in channel 1, and New Year's Day looks the same. The online share also jumped during the spring 2020 COVID closures. Online is 72% of items, with a higher average item price than stores.
 
-**April 2020 has no store sales at all.**
-Channel 2 accounts for exactly 100% of April items. Store closures explain a drop, but a month with zero store sales anywhere is more likely missing store data than real behaviour. Until I check this, I won't draw channel-trend conclusions from April.
+**Stores were closed from 20 March to 5 May 2020.**
+Store sales fell by about 70% in mid-March and then hit zero on 20 March. Apart from a handful of stray items, they stayed at zero until 6 May, then climbed back over about three weeks. Meanwhile online sales roughly doubled. A gradual fade before and a ramp after look like a real closure, not missing data. Sweden never ordered shops closed, so the stores in this dataset are probably not only Swedish; the data doesn't say which countries are included. I'll flag this period in the date dimension so store-vs-online trends aren't misread.
 
 **The anonymized prices can be decoded.**
 Multiplying the price by 590 turns it into real-looking shelf prices. The 20 most common results are 19.99, 14.99, 9.99, 24.99 and so on, almost all ending in .99. The currency is still unknown, so I'll show prices as "price × 590" and not as euros.
@@ -33,8 +33,8 @@ Multiplying the price by 590 turns it into real-looking shelf prices. The 20 mos
 **A few prices are too low to be real.**
 About 0.04% of rows have a decoded price under 0.59, as low as 0.02. Most of these are hair accessories, earrings and socks, but there are also some t-shirts and shorts. These are below even H&M's cheapest real price points (2.99), so they're more likely vouchers, loyalty rewards or price corrections than normal sales. They're too few to matter for revenue, so I'll flag them and keep them.
 
-**28 September 2019 is a one-day spike.**
-198,622 items sold that day, about 5× a normal day, at roughly 10% lower average prices. That one day is the only reason late September looked busy; the other days are normal. The cause (a sale event or a data problem) is still under investigation.
+**28 September 2019 was a big online event.**
+198,622 items sold that day, about 4.6× a normal Saturday. It was almost all online: 85% of items, against about 53% on other Saturdays. About 3× more people bought, each bought about 1.6× more items, and every product group grew. Average prices were the same as on other Saturdays, so it wasn't a markdown. It looks like a real campaign, such as a member event or an online promotion, not a data error. Easter Saturday 2020 (11 April) shows a similar online-only spike. This one day is the only reason late September looked busy.
 
 **Partial months break month-over-month numbers.**
 The window runs from 22 September to 22 September, so the first and last months are incomplete. That produced a fake +129% jump in October. Monthly comparisons will only use complete months.
@@ -49,4 +49,4 @@ The Christmas sale started on 18 December, not after Christmas. Average prices k
 - *Newsletter preference:* "NONE" (opted out) and blank (unknown) mean different things, so I'll keep them separate.
 - *Club status:* only 467 customers ever "left the club", so churn has to be measured by buying behaviour, not membership.
 - *Age:* ranges from 16 to 99, with two peaks, 16–34 and 45–54. That may be parents shopping for their teenagers on their own accounts. 101 customers are 90+. That's too few to matter, and they fall into the 55+ band anyway.
-- *FN and Active flags:* about two-thirds of these are blank. I'm checking whether blank just means "no".
+- *FN and Active flags:* these only ever contain 1 or blank, never 0, so blank means "no". The 476,930 customers with FN = 1 almost exactly match the 478,258 who subscribe to fashion news, so FN most likely means "receives Fashion News". Active is only ever set for FN subscribers.
