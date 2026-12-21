@@ -4,7 +4,27 @@ An end-to-end BI project on one year of H&M transaction data (Sept 2019 – Sept
 
 **Stack:** PostgreSQL 17 (Docker) · Python (pandas, SQLAlchemy) · Power BI (planned)
 
-**Status:** Phase 1 (loading and profiling) done. Phase 2 (star schema) next.
+**Status:** Phase 1 (loading and profiling) done. Phase 2 (star schema) in progress.
+
+## Data model
+
+A star schema in the `analytics_dw` schema, built from the untouched `raw_staging` tables:
+
+```
+                      dim_date
+                         |
+dim_customer ------- fact_sales ------- dim_article
+                         |
+                    dim_channel
+```
+
+- **fact_sales:** one row per day × customer × article × channel, with `quantity`, `revenue` and `revenue_x590`.
+- **dim_date:** every day in the window, with business-calendar flags (Black Week, Christmas sale, store closure…).
+- **dim_customer:** all registered customers, with cleaned labels, age bands and activity flags.
+- **dim_article:** two product hierarchies (who it's for / what it is), plus price tiers.
+- **dim_channel:** Store / Online.
+
+Rebuild everything with `python etl/build_dw.py`, which runs `sql/dw/01–07` in order and finishes with a validation report.
 
 ## Findings
 
@@ -50,3 +70,15 @@ The Christmas sale started on 18 December, not after Christmas. Average prices k
 - *Club status:* only 467 customers ever "left the club", so churn has to be measured by buying behaviour, not membership.
 - *Age:* ranges from 16 to 99, with two peaks, 16–34 and 45–54. That may be parents shopping for their teenagers on their own accounts. 101 customers are 90+. That's too few to matter, and they fall into the 55+ band anyway.
 - *FN and Active flags:* these only ever contain 1 or blank, never 0, so blank means "no". The 476,930 customers with FN = 1 almost exactly match the 478,258 who subscribe to fashion news, so FN most likely means "receives Fashion News". Active is only ever set for FN subscribers.
+
+### Phase 2: Building the warehouse
+
+**The warehouse matches the source exactly.**
+`fact_sales` holds all 14,932,373 units and the same revenue as the raw data (421,459.87), and the per-channel totals match too. Nothing was lost or double-counted on the way.
+
+**Same item, same day, different price.**
+The fact table has 13,457,816 rows, about 106k fewer than the purchase lines counted in profiling. Those are customers who bought the same article on the same day at two different prices, for example one at full price and one marked down. They're now a single line, and revenue still adds up exactly.
+
+**Unusual prices are flagged, not removed.**
+5,250 purchase lines contain at least one near-zero price. They carry a `has_unusual_price` flag, so a report can exclude them in one click.
+

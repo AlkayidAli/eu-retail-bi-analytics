@@ -56,8 +56,6 @@ ANALYZE analytics_dw.fact_sales;
 
 -- ---------------------------------------------------------------------
 -- Quick checks (full reconciliation is in 07_validation.sql)
--- Expect: total_quantity = 14,932,373 · total_revenue = 421,459.87
---         rows ≈ 13.5M (a little below profiling's 13,564,075, which also grouped by price)
 -- ---------------------------------------------------------------------
 SELECT COUNT(*)                          AS fact_rows,
        SUM(quantity)                     AS total_quantity,
