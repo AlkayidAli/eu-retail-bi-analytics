@@ -8,7 +8,7 @@ SELECT t_dat::date AS day,
        COUNT(*) FILTER (WHERE sales_channel_id = 1) AS store_items,
        COUNT(*) FILTER (WHERE sales_channel_id = 2) AS online_items
 FROM raw_staging.transactions
-WHERE t_dat BETWEEN '2020-03-01' AND '2020-05-31'
+WHERE t_dat BETWEEN '2020-02-01' AND '2020-05-31'
 GROUP BY 1 ORDER BY 1;
 
 -- D2. What happened on 28 Sept 2019? Compare with the Saturday before and after.
@@ -21,16 +21,17 @@ SELECT t_dat::date AS day,
        ROUND(100.0 * COUNT(*) FILTER (WHERE sales_channel_id = 2) / COUNT(*), 1) AS pct_online,
        ROUND(AVG(price * 590)::numeric, 2)        AS avg_price_x590
 FROM raw_staging.transactions
-WHERE t_dat IN ('2019-09-21', '2019-09-28', '2019-10-05')
+WHERE t_dat IN ('2019-09-22', '2019-09-28', '2019-10-05', '2019-10-12')
 GROUP BY 1 ORDER BY 1;
 
 -- D3. Which product groups drove 28 Sept?
 SELECT a.product_group_name,
        COUNT(*) FILTER (WHERE t.t_dat = '2019-09-28') AS items_sep28,
-       COUNT(*) FILTER (WHERE t.t_dat = '2019-10-05') AS items_oct05
+       COUNT(*) FILTER (WHERE t.t_dat = '2019-10-05') AS items_oct05,
+	   COUNT(*) FILTER (WHERE t.t_dat = '2019-10-12') AS items_oct012
 FROM raw_staging.transactions t
 JOIN raw_staging.articles a USING (article_id)
-WHERE t.t_dat IN ('2019-09-28', '2019-10-05')
+WHERE t.t_dat IN ('2019-09-28', '2019-10-05', '2019-10-12')
 GROUP BY 1 ORDER BY items_sep28 DESC
 LIMIT 12;
 
