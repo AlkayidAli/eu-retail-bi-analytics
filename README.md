@@ -4,7 +4,7 @@ An end-to-end BI project on one year of H&M transaction data (Sept 2019 – Sept
 
 **Stack:** PostgreSQL 17 (Docker) · Python (pandas, SQLAlchemy) · Power BI (planned)
 
-**Status:** Phase 1 (loading and profiling) done. Phase 2 (star schema) in progress.
+**Status:** Phases 1 (loading and profiling) and 2 (star schema) done. Phase 3 (churn model) in progress.
 
 ## Data model
 
@@ -82,3 +82,25 @@ The fact table has 13,457,816 rows, about 106k fewer than the purchase lines cou
 **Unusual prices are flagged, not removed.**
 5,250 purchase lines contain at least one near-zero price. They carry a `has_unusual_price` flag, so a report can exclude them in one click.
 
+### Phase 3: Defining churn
+
+**Churn has to come from buying behaviour.**
+H&M customers never cancel anything; they just stop coming back. The club data can't stand in for that: only 467 customers ever "left the club", and the status has no date. So a customer counts as churned when they stop buying, measured from `fact_sales`.
+
+**A third of buyers shopped only once.**
+Of the 995k customers who bought something, 34% did it on a single day, 16% on two days, and only 10% on 11 or more days. One-time buyers have no repeat pattern to learn from, so they didn't shape the churn definition, but the rule still applies to them.
+
+**Most returns happen fast, but the tail is long.**
+Across 3.4M gaps between shopping days, the median wait is 20 days but the average is 38, which shows a long tail of slow returners. 62% of returns happen within 30 days, 80% within 60 and 88% within 90. After that the curve flattens: waiting a further month only catches about 4% more returns.
+
+**Decision: a customer has churned after 90 days without a purchase.**
+- At 90 days, 88% of real returns have already happened, so only about 12% of returning customers would be flagged too early. At 30 days it would be 38%.
+- Waiting longer than 90 days barely improves the label.
+- 90 days is about one fashion season, which leaves the business time to act.
+- It still leaves about 9 months of history for the model: features use data up to 23 Jun 2020, and the label covers 24 Jun – 22 Sep 2020.
+
+**Limitations of this definition.**
+- *One window for everyone:* frequent shoppers (11+ visits) usually return within 47 days, while occasional ones (2 visits) can take 227. To make up for this, the model gets a feature comparing each customer's silence with their own usual gap.
+- *Frequent shoppers carry more weight:* the gap analysis counts gaps, not customers, so people who shop often have more influence on it. That's one more reason not to go shorter than 90 days.
+- *Long gaps are under-counted:* with only 12 months of data, any gap longer than a year looks like a customer who never came back.
+- *The label window is summer:* it covers the summer sale and the back-to-season period, so the model learns summer churn specifically.
