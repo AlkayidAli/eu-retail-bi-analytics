@@ -119,3 +119,23 @@ Every feature uses purchases up to 23 June only; the most recent purchase in the
 **Recency matters, but it isn't enough on its own.**
 The churn rate rises steadily with time since the last visit: 33% for customers seen in the last 30 days, 54% at 31–90 days, 63% at 91–180 days and 77% after 180 days. But a third of very recent customers still don't come back, and almost a quarter of customers silent for 6+ months do. A simple rule can't separate those cases, which is why a model with more features is worth building.
 
+### Phase 3: What separates churners from loyal customers
+
+**Shopping often and recently is the strongest signal.**
+One-time buyers churned at 78%, against 39% for repeat customers. Churn also falls steadily with the number of visits in the 90 days before the cutoff: 69% with no visits, 36% with 2, 10% with 5 and about 1% with 11 or more.
+
+**Customers won during big promotions often don't come back.**
+The churners' "days since last visit" chart has two clear spikes, at about 205 and 270 days before the cutoff. Those dates are Black Week (early December 2019) and the 28 September 2019 online campaign. Many customers shopped once during the event and never returned. That's a useful insight for marketing: promotions bring in many new customers, but few of them become regulars.
+
+**Incomplete profiles signal weak engagement.**
+Customers who never finished signing up for the club ("Pre-create") churned at 86%, and those with an unknown newsletter preference at 86%. Newsletter subscribers churned less (45%) than those who opted out (58%). Age barely matters: every age band churns at 50–59%.
+
+**Pure online shoppers churn more.**
+64% of churners bought only online, against 37% of customers who stayed. This doesn't mean online shopping causes churn. It probably reflects the many one-off online event buyers.
+
+**Recent store visits look lower than they should.**
+The "last 90 days" features cover 26 March – 23 June 2020, which includes the store closure (20 March – 5 May). Store-only customers simply couldn't visit for part of that time, so a zero there doesn't always mean they lost interest. The model sees `online_share` alongside these features, which helps tell the two cases apart.
+
+**Some features are heavily skewed.**
+Total spend has a median of 106 but a maximum of 13,503. One customer shopped on 159 different days in 9 months, which looks more like a reseller than a normal customer. The days-since-last-visit ÷ usual-gap ratio jumps to extreme values for customers whose only two visits were close together long ago. Share features (online, discount) also jump straight to 0 or 1 for customers with very small baskets. Tree-based models handle all of this fine, but logistic regression needs these features compressed first (a log transform and a cap).
+
