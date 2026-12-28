@@ -104,3 +104,18 @@ Across 3.4M gaps between shopping days, the median wait is 20 days but the avera
 - *Frequent shoppers carry more weight:* the gap analysis counts gaps, not customers, so people who shop often have more influence on it. That's one more reason not to go shorter than 90 days.
 - *Long gaps are under-counted:* with only 12 months of data, any gap longer than a year looks like a customer who never came back.
 - *The label window is summer:* it covers the summer sale and the back-to-season period, so the model learns summer churn specifically.
+
+### Phase 3: The feature table
+
+**882k customers to learn from, and just over half churned.**
+882,304 customers bought at least once before the cutoff (24 June 2020). 53.3% of them made no purchase in the following 90 days. Because the two groups are roughly equal in size, the model has plenty of examples of both. It also means a model that simply says "everyone churns" would already be 53% accurate, so accuracy isn't a useful score here.
+
+**Another 113k customers are too new to include.**
+About 113k customers bought for the first time after the cutoff. They have no history yet, so they're correctly left out.
+
+**No data from after the cutoff leaked in.**
+Every feature uses purchases up to 23 June only; the most recent purchase in the features is 1 day before the cutoff. One-time buyers (37%) have no average gap, so those values are left empty on purpose.
+
+**Recency matters, but it isn't enough on its own.**
+The churn rate rises steadily with time since the last visit: 33% for customers seen in the last 30 days, 54% at 31–90 days, 63% at 91–180 days and 77% after 180 days. But a third of very recent customers still don't come back, and almost a quarter of customers silent for 6+ months do. A simple rule can't separate those cases, which is why a model with more features is worth building.
+
