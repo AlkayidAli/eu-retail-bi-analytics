@@ -168,3 +168,9 @@ The tree model gains 0.004 AUC (0.796 vs 0.792), and its ROC curve sits just abo
 **Both models agree on what matters.**
 How often a customer shops accounts for 55% of XGBoost's total gain. Next come the customer's usual rhythm (average gap, and silence compared with that gap), recent visits, and club and newsletter engagement. Age and spend barely contribute. Plain days-since-last-visit ranks low, not because recency doesn't matter, but because the rhythm and recent-visit features already carry that information in a more useful form.
 
+**The probabilities can be trusted as real percentages.**
+When XGBoost says 70%, about 70% of those customers actually churn. Predicted and actual churn rates match within one percentage point in every decile (Brier score 0.183). No recalibration is needed, so the scores can be used directly to calculate revenue at risk.
+
+**The ranking turns into a clear targeting list.**
+Ranked by XGBoost score, the riskiest 10% of customers churn at 89% and the safest 10% at only 8%. Contacting the riskiest 20% reaches 32% of all future churners, 1.6× better than picking customers at random. Because more than half of customers churn, even a perfect model could only reach 37.5% of churners with 20% of the contacts, so the model gets most of the way there.
+
