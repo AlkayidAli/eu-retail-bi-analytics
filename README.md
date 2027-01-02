@@ -174,3 +174,26 @@ When XGBoost says 70%, about 70% of those customers actually churn. Predicted an
 **The ranking turns into a clear targeting list.**
 Ranked by XGBoost score, the riskiest 10% of customers churn at 89% and the safest 10% at only 8%. Contacting the riskiest 20% reaches 32% of all future churners, 1.6× better than picking customers at random. Because more than half of customers churn, even a perfect model could only reach 37.5% of churners with 20% of the contacts, so the model gets most of the way there.
 
+### Phase 3: Scoring current customers
+
+The final XGBoost model was trained on all labelled customers (validation AUC 0.796, 352 trees). It then scored all 995,078 customers as of 23 September 2020, using the same feature function that built the training data. Results are in `analytics_dw.fact_customer_predictions`.
+
+**How revenue at risk is calculated.**
+- *Expected spend:* each customer's normal spending rate, scaled to 90 days: total spend ÷ days as a customer × 90. Days as a customer is counted as at least 90, so brand-new customers aren't inflated.
+- *Revenue at risk:* churn probability × expected spend. This is an expected value, and it's only meaningful because the probabilities are calibrated. Of 100 customers at 60% risk, about 60 will leave, so each one carries 60% of their spend as risk.
+
+**The riskiest customers aren't where most of the money is.**
+| Risk band | Customers | Avg. churn probability | Share of revenue at risk |
+|---|---|---|---|
+| High (≥ 70%) | 341k | 81% | 33% |
+| Medium (40–70%) | 298k | 56% | 38% |
+| Low (< 40%) | 356k | 21% | 29% |
+
+High-risk customers are mostly occasional, low-spending shoppers, so each one carries little revenue. The Medium band holds the largest share of revenue at risk. Even the Low band holds almost a third, because it contains the big spenders, where a small churn probability still means a lot of money. A retention budget should therefore be targeted by revenue at risk, not by churn probability alone.
+
+**Total: about 27.5M (price × 590 scale) expected to be lost over the next 90 days if nothing is done.**
+Treat this as an order of magnitude, not a forecast:
+- It assumes churners would otherwise keep spending at their past rate, and that customers who stay don't cut back.
+- The model learned from summer churn but is applied to an autumn window that includes Black Week and Christmas.
+- Prices are on the decoded ×590 scale, not a known currency.
+
