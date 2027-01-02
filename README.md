@@ -139,3 +139,25 @@ The "last 90 days" features cover 26 March – 23 June 2020, which includes the 
 **Some features are heavily skewed.**
 Total spend has a median of 106 but a maximum of 13,503. One customer shopped on 159 different days in 9 months, which looks more like a reseller than a normal customer. The days-since-last-visit ÷ usual-gap ratio jumps to extreme values for customers whose only two visits were close together long ago. Share features (online, discount) also jump straight to 0 or 1 for customers with very small baskets. Tree-based models handle all of this fine, but logistic regression needs these features compressed first (a log transform and a cap).
 
+### Phase 3: Models
+
+All models are scored on the same held-out 20% of customers (176k) that they never saw during training.
+
+| Model | ROC-AUC | Precision | Recall | Lift (top 10%) |
+|---|---|---|---|---|
+| Everyone churns (reference) | 0.500 | 53.3% | 100% | 1.00× |
+| Rule: silent > 90 days | 0.696 | 69.3% | 54.0% | 1.48× |
+| Logistic regression | 0.792 | 72.3% | 78.4% | 1.64× |
+
+**A simple rule already beats guessing, but misses half the churners.**
+Flagging customers silent for more than 90 days catches only 54% of churners. It can never flag someone who shopped recently, and a third of recent customers still churn.
+
+**Logistic regression beats the rule on everything.**
+It ranks customers much better (AUC 0.79 vs 0.70) and improves precision and recall at the same time. The 10% of customers it rates riskiest churn at about 87%.
+
+**What drives churn, according to the logistic model.**
+Shopping often is the strongest sign of loyalty: each standard deviation of extra visits roughly halves the odds of churning. Buying a wider range of articles, being an active club member and subscribing to the newsletter also lower risk. The biggest risk factors are an incomplete profile (unknown newsletter preference roughly doubles the odds, Pre-create club status almost does) and being 55 or older.
+
+**Overlapping features were removed from this model.**
+Total spend is almost exactly visits × spend per visit, and the FN flag duplicates the newsletter preference. With all of them included, the model gave total spend a large positive weight and the others large negative ones that cancelled out, so the chart was impossible to read. Dropping total spend and the FN flag left the AUC unchanged (0.792) and made the coefficients meaningful.
+
