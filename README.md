@@ -4,7 +4,7 @@ An end-to-end BI project on one year of H&M transaction data (Sept 2019 – Sept
 
 **Stack:** PostgreSQL 17 (Docker) · Python (pandas, SQLAlchemy) · Power BI (planned)
 
-**Status:** Phase 1 (loading and profiling) done. Phase 2 (star schema) in progress.
+**Status:** Phases 1 (loading and profiling) and 2 (star schema) done. Phase 3 (churn model) in progress.
 
 ## Data model
 
@@ -81,4 +81,119 @@ The fact table has 13,457,816 rows, about 106k fewer than the purchase lines cou
 
 **Unusual prices are flagged, not removed.**
 5,250 purchase lines contain at least one near-zero price. They carry a `has_unusual_price` flag, so a report can exclude them in one click.
+
+### Phase 3: Defining churn
+
+**Churn has to come from buying behaviour.**
+H&M customers never cancel anything; they just stop coming back. The club data can't stand in for that: only 467 customers ever "left the club", and the status has no date. So a customer counts as churned when they stop buying, measured from `fact_sales`.
+
+**A third of buyers shopped only once.**
+Of the 995k customers who bought something, 34% did it on a single day, 16% on two days, and only 10% on 11 or more days. One-time buyers have no repeat pattern to learn from, so they didn't shape the churn definition, but the rule still applies to them.
+
+**Most returns happen fast, but the tail is long.**
+Across 3.4M gaps between shopping days, the median wait is 20 days but the average is 38, which shows a long tail of slow returners. 62% of returns happen within 30 days, 80% within 60 and 88% within 90. After that the curve flattens: waiting a further month only catches about 4% more returns.
+
+**Decision: a customer has churned after 90 days without a purchase.**
+- At 90 days, 88% of real returns have already happened, so only about 12% of returning customers would be flagged too early. At 30 days it would be 38%.
+- Waiting longer than 90 days barely improves the label.
+- 90 days is about one fashion season, which leaves the business time to act.
+- It still leaves about 9 months of history for the model: features use data up to 23 Jun 2020, and the label covers 24 Jun – 22 Sep 2020.
+
+**Limitations of this definition.**
+- *One window for everyone:* frequent shoppers (11+ visits) usually return within 47 days, while occasional ones (2 visits) can take 227. To make up for this, the model gets a feature comparing each customer's silence with their own usual gap.
+- *Frequent shoppers carry more weight:* the gap analysis counts gaps, not customers, so people who shop often have more influence on it. That's one more reason not to go shorter than 90 days.
+- *Long gaps are under-counted:* with only 12 months of data, any gap longer than a year looks like a customer who never came back.
+- *The label window is summer:* it covers the summer sale and the back-to-season period, so the model learns summer churn specifically.
+
+### Phase 3: The feature table
+
+**882k customers to learn from, and just over half churned.**
+882,304 customers bought at least once before the cutoff (24 June 2020). 53.3% of them made no purchase in the following 90 days. Because the two groups are roughly equal in size, the model has plenty of examples of both. It also means a model that simply says "everyone churns" would already be 53% accurate, so accuracy isn't a useful score here.
+
+**Another 113k customers are too new to include.**
+About 113k customers bought for the first time after the cutoff. They have no history yet, so they're correctly left out.
+
+**No data from after the cutoff leaked in.**
+Every feature uses purchases up to 23 June only; the most recent purchase in the features is 1 day before the cutoff. One-time buyers (37%) have no average gap, so those values are left empty on purpose.
+
+**Recency matters, but it isn't enough on its own.**
+The churn rate rises steadily with time since the last visit: 33% for customers seen in the last 30 days, 54% at 31–90 days, 63% at 91–180 days and 77% after 180 days. But a third of very recent customers still don't come back, and almost a quarter of customers silent for 6+ months do. A simple rule can't separate those cases, which is why a model with more features is worth building.
+
+### Phase 3: What separates churners from loyal customers
+
+**Shopping often and recently is the strongest signal.**
+One-time buyers churned at 78%, against 39% for repeat customers. Churn also falls steadily with the number of visits in the 90 days before the cutoff: 69% with no visits, 36% with 2, 10% with 5 and about 1% with 11 or more.
+
+**Customers won during big promotions often don't come back.**
+The churners' "days since last visit" chart has two clear spikes, at about 205 and 270 days before the cutoff. Those dates are Black Week (early December 2019) and the 28 September 2019 online campaign. Many customers shopped once during the event and never returned. That's a useful insight for marketing: promotions bring in many new customers, but few of them become regulars.
+
+**Incomplete profiles signal weak engagement.**
+Customers who never finished signing up for the club ("Pre-create") churned at 86%, and those with an unknown newsletter preference at 86%. Newsletter subscribers churned less (45%) than those who opted out (58%). Age barely matters: every age band churns at 50–59%.
+
+**Pure online shoppers churn more.**
+64% of churners bought only online, against 37% of customers who stayed. This doesn't mean online shopping causes churn. It probably reflects the many one-off online event buyers.
+
+**Recent store visits look lower than they should.**
+The "last 90 days" features cover 26 March – 23 June 2020, which includes the store closure (20 March – 5 May). Store-only customers simply couldn't visit for part of that time, so a zero there doesn't always mean they lost interest. The model sees `online_share` alongside these features, which helps tell the two cases apart.
+
+**Some features are heavily skewed.**
+Total spend has a median of 106 but a maximum of 13,503. One customer shopped on 159 different days in 9 months, which looks more like a reseller than a normal customer. The days-since-last-visit ÷ usual-gap ratio jumps to extreme values for customers whose only two visits were close together long ago. Share features (online, discount) also jump straight to 0 or 1 for customers with very small baskets. Tree-based models handle all of this fine, but logistic regression needs these features compressed first (a log transform and a cap).
+
+### Phase 3: Models
+
+All models are scored on the same held-out 20% of customers (176k) that they never saw during training.
+
+| Model | ROC-AUC | Precision | Recall | Lift (top 10%) |
+|---|---|---|---|---|
+| Everyone churns (reference) | 0.500 | 53.3% | 100% | 1.00× |
+| Rule: silent > 90 days | 0.696 | 69.3% | 54.0% | 1.48× |
+| Logistic regression | 0.792 | 72.3% | 78.4% | 1.64× |
+| XGBoost | 0.796 | 72.6% | 78.2% | 1.66× |
+
+**A simple rule already beats guessing, but misses half the churners.**
+Flagging customers silent for more than 90 days catches only 54% of churners. It can never flag someone who shopped recently, and a third of recent customers still churn.
+
+**Logistic regression beats the rule on everything.**
+It ranks customers much better (AUC 0.79 vs 0.70) and improves precision and recall at the same time. The 10% of customers it rates riskiest churn at about 87%.
+
+**What drives churn, according to the logistic model.**
+Shopping often is the strongest sign of loyalty: each standard deviation of extra visits roughly halves the odds of churning. Buying a wider range of articles, being an active club member and subscribing to the newsletter also lower risk. The biggest risk factors are an incomplete profile (unknown newsletter preference roughly doubles the odds, Pre-create club status almost does) and being 55 or older.
+
+**Overlapping features were removed from this model.**
+Total spend is almost exactly visits × spend per visit, and the FN flag duplicates the newsletter preference. With all of them included, the model gave total spend a large positive weight and the others large negative ones that cancelled out, so the chart was impossible to read. Dropping total spend and the FN flag left the AUC unchanged (0.792) and made the coefficients meaningful.
+
+**XGBoost is only slightly better than logistic regression.**
+The tree model gains 0.004 AUC (0.796 vs 0.792), and its ROC curve sits just above the logistic one. It also isn't overfitting: validation AUC (0.797) and test AUC (0.796) are almost identical, and early stopping settled on 337 trees. The small gap means churn in this data mostly follows simple patterns that a weighted sum already captures. Pushing accuracy further would need information the dataset doesn't have, such as returns, browsing or app activity.
+
+**Both models agree on what matters.**
+How often a customer shops accounts for 55% of XGBoost's total gain. Next come the customer's usual rhythm (average gap, and silence compared with that gap), recent visits, and club and newsletter engagement. Age and spend barely contribute. Plain days-since-last-visit ranks low, not because recency doesn't matter, but because the rhythm and recent-visit features already carry that information in a more useful form.
+
+**The probabilities can be trusted as real percentages.**
+When XGBoost says 70%, about 70% of those customers actually churn. Predicted and actual churn rates match within one percentage point in every decile (Brier score 0.183). No recalibration is needed, so the scores can be used directly to calculate revenue at risk.
+
+**The ranking turns into a clear targeting list.**
+Ranked by XGBoost score, the riskiest 10% of customers churn at 89% and the safest 10% at only 8%. Contacting the riskiest 20% reaches 32% of all future churners, 1.6× better than picking customers at random. Because more than half of customers churn, even a perfect model could only reach 37.5% of churners with 20% of the contacts, so the model gets most of the way there.
+
+### Phase 3: Scoring current customers
+
+The final XGBoost model was trained on all labelled customers (validation AUC 0.796, 352 trees). It then scored all 995,078 customers as of 23 September 2020, using the same feature function that built the training data. Results are in `analytics_dw.fact_customer_predictions`.
+
+**How revenue at risk is calculated.**
+- *Expected spend:* each customer's normal spending rate, scaled to 90 days: total spend ÷ days as a customer × 90. Days as a customer is counted as at least 90, so brand-new customers aren't inflated.
+- *Revenue at risk:* churn probability × expected spend. This is an expected value, and it's only meaningful because the probabilities are calibrated. Of 100 customers at 60% risk, about 60 will leave, so each one carries 60% of their spend as risk.
+
+**The riskiest customers aren't where most of the money is.**
+| Risk band | Customers | Avg. churn probability | Share of revenue at risk |
+|---|---|---|---|
+| High (≥ 70%) | 341k | 81% | 33% |
+| Medium (40–70%) | 298k | 56% | 38% |
+| Low (< 40%) | 356k | 21% | 29% |
+
+High-risk customers are mostly occasional, low-spending shoppers, so each one carries little revenue. The Medium band holds the largest share of revenue at risk. Even the Low band holds almost a third, because it contains the big spenders, where a small churn probability still means a lot of money. A retention budget should therefore be targeted by revenue at risk, not by churn probability alone.
+
+**Total: about 27.5M (price × 590 scale) expected to be lost over the next 90 days if nothing is done.**
+Treat this as an order of magnitude, not a forecast:
+- It assumes churners would otherwise keep spending at their past rate, and that customers who stay don't cut back.
+- The model learned from summer churn but is applied to an autumn window that includes Black Week and Christmas.
+- Prices are on the decoded ×590 scale, not a known currency.
 
