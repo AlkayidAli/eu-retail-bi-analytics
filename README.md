@@ -148,6 +148,7 @@ All models are scored on the same held-out 20% of customers (176k) that they nev
 | Everyone churns (reference) | 0.500 | 53.3% | 100% | 1.00× |
 | Rule: silent > 90 days | 0.696 | 69.3% | 54.0% | 1.48× |
 | Logistic regression | 0.792 | 72.3% | 78.4% | 1.64× |
+| XGBoost | 0.796 | 72.6% | 78.2% | 1.66× |
 
 **A simple rule already beats guessing, but misses half the churners.**
 Flagging customers silent for more than 90 days catches only 54% of churners. It can never flag someone who shopped recently, and a third of recent customers still churn.
@@ -160,4 +161,10 @@ Shopping often is the strongest sign of loyalty: each standard deviation of extr
 
 **Overlapping features were removed from this model.**
 Total spend is almost exactly visits × spend per visit, and the FN flag duplicates the newsletter preference. With all of them included, the model gave total spend a large positive weight and the others large negative ones that cancelled out, so the chart was impossible to read. Dropping total spend and the FN flag left the AUC unchanged (0.792) and made the coefficients meaningful.
+
+**XGBoost is only slightly better than logistic regression.**
+The tree model gains 0.004 AUC (0.796 vs 0.792), and its ROC curve sits just above the logistic one. It also isn't overfitting: validation AUC (0.797) and test AUC (0.796) are almost identical, and early stopping settled on 337 trees. The small gap means churn in this data mostly follows simple patterns that a weighted sum already captures. Pushing accuracy further would need information the dataset doesn't have, such as returns, browsing or app activity.
+
+**Both models agree on what matters.**
+How often a customer shops accounts for 55% of XGBoost's total gain. Next come the customer's usual rhythm (average gap, and silence compared with that gap), recent visits, and club and newsletter engagement. Age and spend barely contribute. Plain days-since-last-visit ranks low, not because recency doesn't matter, but because the rhythm and recent-visit features already carry that information in a more useful form.
 
